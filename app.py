@@ -1,5 +1,6 @@
 import random
 import string
+import time
 import uuid
 
 import streamlit as st
@@ -98,6 +99,24 @@ st.markdown("""
 }
 .typing-bubble span:nth-child(2) { animation-delay: 0.2s; }
 .typing-bubble span:nth-child(3) { animation-delay: 0.4s; }
+.mia-timer {
+    font-family: 'CustomFont', sans-serif;
+    font-size: 0.9rem;
+    text-align: center;
+    opacity: 0.5;
+    margin: 0 0 1.5rem 0;
+    letter-spacing: 0.05em;
+}
+.mia-timer-count {
+    font-size: 1.1rem;
+    opacity: 1;
+    color: #1696ff;
+    font-weight: 600;
+}
+.mia-timer-done {
+    color: #22c55e;
+    opacity: 0.7;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -136,6 +155,9 @@ if "solo_intake" not in st.session_state:
     st.session_state.solo_intake = {}
 if "solo_intake_index" not in st.session_state:
     st.session_state.solo_intake_index = 0
+# Research timer
+if "solo_research_start" not in st.session_state:
+    st.session_state.solo_research_start = None
 # Scrutiny phase state
 if "scrutiny_index" not in st.session_state:
     st.session_state.scrutiny_index = 0
@@ -382,6 +404,19 @@ def show_solo_phase(room, participants):
 
     st.markdown(f'<div class="mia-question"><p>{field["text"]}</p></div>', unsafe_allow_html=True)
 
+    if i == 0:
+        RESEARCH_SECONDS = 300  # 5 minutes
+        if st.session_state.solo_research_start is None:
+            st.session_state.solo_research_start = time.time()
+        elapsed = time.time() - st.session_state.solo_research_start
+        remaining = max(0, RESEARCH_SECONDS - int(elapsed))
+        mins = remaining // 60
+        secs = remaining % 60
+        if remaining > 0:
+            st.markdown(f"<p class='mia-timer'>Research for <span class='mia-timer-count'>{mins}:{secs:02d}</span> before answering</p>", unsafe_allow_html=True)
+        else:
+            st.markdown("<p class='mia-timer mia-timer-done'>Ready to answer</p>", unsafe_allow_html=True)
+
     _, col_a, _ = st.columns([1, 2, 1])
     with col_a:
         widget_key = f"intake_{i}"
@@ -400,6 +435,8 @@ def show_solo_phase(room, participants):
             else:
                 intake[field["key"]] = answer.strip() if field["type"] in ("text_area", "text_input") else answer
                 st.session_state.solo_intake = intake
+                if i == 0:
+                    st.session_state.solo_research_start = None
                 if i + 1 < len(INTAKE_STEPS):
                     st.session_state.solo_intake_index = i + 1
                 else:
@@ -654,15 +691,25 @@ def show_complete(room):
                         st.divider()
 
     st.markdown("<br>", unsafe_allow_html=True)
-    _, col_back, _ = st.columns([2, 1, 2])
-    with col_back:
-        if st.button("Back to Home", use_container_width=True):
+    _, col_home, col_projects, _ = st.columns([2, 1, 1, 2])
+    with col_home:
+        if st.button("Home", use_container_width=True):
             st.session_state.room_code = None
             st.session_state.is_host = False
             st.session_state.solo_intake = {}
             st.session_state.solo_intake_index = 0
             st.session_state.scrutiny_index = 0
             st.session_state.scrutiny_answers = {}
+            st.rerun()
+    with col_projects:
+        if st.button("Projects", use_container_width=True, type="primary"):
+            st.session_state.room_code = None
+            st.session_state.is_host = False
+            st.session_state.solo_intake = {}
+            st.session_state.solo_intake_index = 0
+            st.session_state.scrutiny_index = 0
+            st.session_state.scrutiny_answers = {}
+            st.session_state.landing_mode = "projects"
             st.rerun()
 
 
